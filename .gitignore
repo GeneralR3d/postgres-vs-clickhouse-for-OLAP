@@ -8,3 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
+
+trades.csv
+
+# PostgreSQL local data directory
+/var/lib/postgresql/data/
+
+# ClickHouse local data directory
+/var/lib/clickhouse
