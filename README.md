@@ -6,17 +6,17 @@ The main purpose is to investigate the performance difference between PostgreSQL
 
 ## 0) Generating trades.csv
 
-`trades.csv` is the synthetic trade ledger used by both databases. It is designed to look like realistic equity execution data (fills + cancellations) with market effects. To observe a measurable effect, 1 million transactions are recommended at least. 
+`trades.csv` is a simulated series of trades used by both databases. It is designed to look like real equity trading data at a trading firm (fills + cancellations) with market effects. The starting and default size is 1 million transactions, with options to generate more transactions.
 
 
-Generate it with:
+Generate it:
 
 ```bash
 uv sync
 uv run python synthetic_trade_ledger.py --output trades.csv --rows 1000000 --seed 42
 ```
 
-Useful options:
+Other options:
 
 ```bash
 # custom date range (inclusive, trading-day filtered)
@@ -26,7 +26,7 @@ uv run python synthetic_trade_ledger.py --output trades.csv --rows 2000000 --sta
 uv run python synthetic_trade_ledger.py --output trades.parquet
 ```
 
-Output columns:
+Output:
 `trade_id, timestamp, symbol, trader_id, desk, strategy, side, quantity, price, notional, currency, pnl, venue, order_type, latency_us, is_cancelled, counterparty_id`.
 
 
