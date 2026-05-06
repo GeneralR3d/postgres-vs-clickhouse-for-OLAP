@@ -1,0 +1,36 @@
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    container_name: trades-postgres
+    environment:
+      POSTGRES_DB: trades
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./trades.csv:/data/trades.csv:ro
+      - pg_data:/var/lib/postgresql/data
+
+  clickhouse:
+    build:
+      context: .
+      dockerfile: docker/clickhouse/Dockerfile
+    container_name: trades-clickhouse
+    environment:
+      CLICKHOUSE_DB: trades
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ./trades.csv:/data/trades.csv:ro
+      - ch_data:/var/lib/clickhouse
+
+volumes:
+  pg_data:
+  ch_data:
