@@ -2,17 +2,47 @@
 
 This repository now includes Docker-based loaders for `trades.csv` into both PostgreSQL and ClickHouse.
 
-## Files added
+The main purpose is to investigate the performance difference between PostgreSQL and ClickHouse for OLAP queries on large datasets. Background, Postgres is a row-based SQL database while ClickHouse is a column-based OLAP database. Both are open-sourced.
 
-- `docker-compose.yml`
-- `docker/postgres/Dockerfile`
-- `docker/postgres/init/01_create_table.sql`
-- `docker/postgres/init/02_load_data.sh`
-- `docker/clickhouse/Dockerfile`
-- `docker/clickhouse/init/01_create_table.sql`
-- `docker/clickhouse/init/02_load_data.sh`
-- `benchmarks/postgres_queries.sql`
-- `benchmarks/clickhouse_queries.sql`
+## 0) Generating trades.csv
+
+`trades.csv` is the synthetic trade ledger used by both databases. It is designed to look like realistic equity execution data (fills + cancellations) with market effects. To observe a measurable effect, 1 million transactions are recommended at least. 
+
+
+Generate it with:
+
+```bash
+uv sync
+uv run python synthetic_trade_ledger.py --output trades.csv --rows 1000000 --seed 42
+```
+
+Useful options:
+
+```bash
+# custom date range (inclusive, trading-day filtered)
+uv run python synthetic_trade_ledger.py --output trades.csv --rows 2000000 --start-date 2024-01-01 --end-date 2025-12-31
+
+# parquet alternative (default output format if --output is omitted)
+uv run python synthetic_trade_ledger.py --output trades.parquet
+```
+
+Output columns:
+`trade_id, timestamp, symbol, trader_id, desk, strategy, side, quantity, price, notional, currency, pnl, venue, order_type, latency_us, is_cancelled, counterparty_id`.
+
+
+Factors modelled:
+
+- **Zipf sampling** representing the phenonmenon that heavyweights are often over-represented in trading.
+- **Market-hours + holiday filtering** (US business days minus 10 major observed market holidays) and timestamps mapped to 09:30-16:00.
+- **U-shaped intraday timing**  representing a larger trading volume at start of the day and end of the day, while the middle of the has lower trading volume.
+- **GBM mid-prices + tiered spreads** using per-symbol daily GBM paths, bid-ask spread which are grouped into 3 tiers (for realism)
+- **Pareto size tails with tier-3 clip constraints** representing the fact that most trades have small volumes, however 
+- **Desk/trader style** Different traders have different characteristics, such as trader activity multipliers, directional bias, and preferred symbol baskets.
+- **Strategy mapping logic** trader strategy is preferred 70% of the time and desk-random only 30%.
+- **Different stock exchanges and order-types/**  which represents different latencies when trading at different exchanges and using different order types
+- **Cancellation logic with HFT skew** around ~4% overall of all orders are cancelled, 
+- **PnL modeling based on USD**
+
 
 ## 1) Build and start both databases
 
@@ -29,19 +59,9 @@ docker exec -it trades-postgres psql -U postgres -d trades -c "SELECT count(*) F
 docker exec -it trades-clickhouse clickhouse-client --query "SELECT count(*) FROM trades.trades"
 ```
 
-## 3) Run benchmark query sets
 
-PostgreSQL:
-```bash
-cat benchmarks/postgres_queries.sql | docker exec -i trades-postgres psql -U postgres -d trades
-```
 
-ClickHouse:
-```bash
-cat benchmarks/clickhouse_queries.sql | docker exec -i trades-clickhouse clickhouse-client --multiquery
-```
-
-## 4) Run side-by-side Streamlit query comparator
+## 3) Run side-by-side Streamlit query comparator
 
 ```bash
 uv sync

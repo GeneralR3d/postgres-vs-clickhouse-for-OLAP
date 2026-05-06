@@ -19,7 +19,7 @@ services:
       context: .
       dockerfile: docker/clickhouse/Dockerfile
     container_name: trades-clickhouse
-    environment:
+    environment:  
       CLICKHOUSE_DB: trades
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: clickhouse
