@@ -141,6 +141,7 @@ def main() -> None:
         left_col, right_col = st.columns(2)
         pg_metrics = left_col.empty()
         ch_metrics = right_col.empty()
+        comparison_slot = st.empty()
         pg_output_slot = left_col.empty()
         ch_output_slot = right_col.empty()
 
@@ -211,18 +212,28 @@ def main() -> None:
             st.metric("ClickHouse elapsed (s)", f"{ch_result.elapsed_seconds:.4f}")
             st.caption(f"Exit code: {ch_result.exit_code}")
 
+        delta = pg_result.elapsed_seconds - ch_result.elapsed_seconds
+        slower_elapsed = max(pg_result.elapsed_seconds, ch_result.elapsed_seconds)
+        if delta > 0:
+            percent_faster = (abs(delta) / slower_elapsed * 100.0) if slower_elapsed > 0 else 0.0
+            with comparison_slot.container():
+                st.success(
+                    f"ClickHouse was faster by {abs(delta):.4f}s ({percent_faster:.2f}% faster than Postgres)."
+                )
+        elif delta < 0:
+            percent_faster = (abs(delta) / slower_elapsed * 100.0) if slower_elapsed > 0 else 0.0
+            with comparison_slot.container():
+                st.success(
+                    f"Postgres was faster by {abs(delta):.4f}s ({percent_faster:.2f}% faster than ClickHouse)."
+                )
+        else:
+            with comparison_slot.container():
+                st.info("Both databases completed in the same measured time.")
+
         with pg_output_slot.container():
             render_live_output("Postgres terminal output", pg_lines, int(max_output_lines))
         with ch_output_slot.container():
             render_live_output("ClickHouse terminal output", ch_lines, int(max_output_lines))
-
-        delta = pg_result.elapsed_seconds - ch_result.elapsed_seconds
-        if delta > 0:
-            st.success(f"ClickHouse was faster by {abs(delta):.4f}s")
-        elif delta < 0:
-            st.success(f"Postgres was faster by {abs(delta):.4f}s")
-        else:
-            st.info("Both databases completed in the same measured time.")
 
         if pg_result.exit_code != 0 or ch_result.exit_code != 0:
             st.error("At least one query failed. Check terminal output columns for details.")

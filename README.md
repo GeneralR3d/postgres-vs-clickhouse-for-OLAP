@@ -29,6 +29,38 @@ uv run python synthetic_trade_ledger.py --output trades.parquet
 Output:
 `trade_id, timestamp, symbol, trader_id, desk, strategy, side, quantity, price, notional, currency, pnl, venue, order_type, latency_us, is_cancelled, counterparty_id`.
 
+Column definitions and generation model:
+
+| Column | Explanation |
+|---|---|
+| `trade_id` | UUIDv4-like identifier from random hexadecimal components. |
+| `timestamp` | Trading-day sample plus U-shaped Beta-mixture intraday microsecond offset, mapped to 09:30-16:00. |
+| `symbol` | Symbol sampled from Zipf distribution, optionally overridden by trader preference list. |
+| `trader_id` | Trader identifier sampled using lognormal activity-weighted probabilities. |
+| `desk` | Desk inherited from selected trader; drives order-type, latency, and PnL regimes. |
+| `strategy` | 70% trader-preferred strategy, otherwise random desk-specific strategy. |
+| `side` | BUY/SELL Bernoulli draw with trader-specific directional bias. |
+| `quantity` | Mixture of truncated Pareto sizes; tier-3 quantities are shrunk and capped. |
+| `price` | GBM mid-price plus/minus half spread; spread sampled uniformly within tier bounds. |
+| `notional` | Quantity multiplied by price in instrument currency; null for cancelled orders. |
+| `currency` | Per-symbol currency sampled categorically and mapped to fixed USD FX rates. |
+| `pnl` | USD notional times desk-dependent edge-bps Gaussian/jump model; null if cancelled. |
+| `venue` | Venue sampled from tier-conditional categorical probabilities. |
+| `order_type` | Desk-conditional categorical draw, then ICEBERG constraints and block-size promotions applied. |
+| `latency_us` | Order-type baseline uniform latency with venue effects and HFT speed adjustments. |
+| `is_cancelled` | Bernoulli outcome from calibrated additive probability model by order type and desk. |
+| `counterparty_id` | Random counterparty code sampled from Faker-generated pool. |
+
+Core simulation laws / math models:
+
+- Geometric Brownian Motion (GBM) for daily and intraday price evolution.
+- Zipf law for symbol popularity/frequency.
+- Beta-mixture distribution for U-shaped intraday execution timing.
+- Truncated Pareto distributions for heavy-tailed order sizes.
+- Categorical discrete distributions for venue, order type, strategy, and currency.
+- Bernoulli models for side and cancellation outcomes.
+- Gaussian + jump mixture model for momentum desk edge/PnL behavior.
+
 
 Factors modelled:
 
